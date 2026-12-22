@@ -52,7 +52,7 @@ object RoutineBuilder {
         return score
     }
 
-    private fun reason(product: Product, answers: Answers): String {
+    fun reason(product: Product, answers: Answers): String {
         val text = (product.ingredients + product.name.lowercase()).joinToString(" ")
         val hits = (GOAL_KEYWORDS.getValue(answers.goal) + SKIN_KEYWORDS.getValue(answers.skin))
             .filter { it in text }

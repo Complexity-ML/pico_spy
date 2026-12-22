@@ -3,8 +3,11 @@ package com.complexity.auraskin.content
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.complexity.auraskin.data.Alternatives
 import com.complexity.auraskin.data.Product
 import com.complexity.auraskin.data.ProductRepository
 import com.complexity.auraskin.data.RoutineBuilder
@@ -58,6 +62,7 @@ fun HomeStage() {
     var loadError by remember { mutableStateOf<String?>(null) }
     var routine by remember { mutableStateOf<List<RoutineStep>>(emptyList()) }
     var selected by remember { mutableStateOf<Product?>(null) }
+    var guide by remember { mutableStateOf<AlternativesGuide?>(null) }
 
     val advisorSize = panelSize(560.dp, Dp.Unspecified)
     val cardSize = panelSize(380.dp, Dp.Unspecified)
@@ -82,11 +87,38 @@ fun HomeStage() {
         val answers = advisor.answers
         selected = null
         ambiance.hide(scope)
+        guide = null
         routine = if (answers != null) RoutineBuilder.build(all, answers) else emptyList()
-        when {
-            routine.isNotEmpty() -> galaxy.showRoutine(routine.map { it.product })
-            else -> galaxy.hideAll()
+    }
+
+    // Ce qui est posé dans la pièce : la routine, ou la page d'alternatives choisie avec Aura.
+    val browsing = guide?.takeIf { it.results.isNotEmpty() }
+    val shown = browsing?.pageItems ?: routine.map { it.product }
+    val labelTexts = if (browsing != null) {
+        shown.mapIndexed { i, product -> "${browsing.page * AlternativesGuide.PAGE + i + 1} · ${product.brand.ifBlank { product.name }}" }
+    } else {
+        routine.mapIndexed { i, step -> "${i + 1} · ${step.step.label}" }
+    }
+    LaunchedEffect(shown) {
+        selected = null
+        ambiance.hide(scope)
+        if (shown.isEmpty()) galaxy.hideAll() else galaxy.showRoutine(shown)
+    }
+
+    fun openAlternatives(stepIndex: Int) {
+        val all = products ?: return
+        val answers = advisor.answers ?: return
+        leaveAmbiance()
+        guide = AlternativesGuide(all, stepIndex, routine[stepIndex].step, answers)
+    }
+
+    fun useInRoutine(product: Product) {
+        val current = guide ?: return
+        val answers = advisor.answers ?: return
+        routine = routine.toMutableList().also {
+            it[current.stepIndex] = RoutineStep(current.step, product, RoutineBuilder.reason(product, answers))
         }
+        guide = null
     }
 
     SpatialView(
@@ -113,6 +145,15 @@ fun HomeStage() {
                     when {
                         loadError != null -> Text(loadError!!, style = PicoTheme.typography.bodyMedium)
                         products == null -> Text("Preparing your studio…", style = PicoTheme.typography.bodyMedium)
+                        guide != null -> GuidePanel(
+                            guide = guide!!,
+                            onPick = { product ->
+                                galaxy.select(product)
+                                selected = product
+                                ambiance.show(product.ambiance, scope)
+                            },
+                            onBack = { guide = null },
+                        )
                         question != null -> {
                             Text(question.text, style = PicoTheme.typography.bodyLarge)
                             question.choices.forEachIndexed { i, label ->
@@ -134,7 +175,30 @@ fun HomeStage() {
                 alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER,
             ) {
                 selected?.let { product ->
-                    ProductCard(product, routine.firstOrNull { it.product == product }, onClose = ::leaveAmbiance)
+                    val answers = advisor.answers
+                    val stepIndex = routine.indexOfFirst { it.product == product }
+                    val current = guide
+                    ProductCard(
+                        product = product,
+                        stepLabel = current?.step?.label ?: routine.getOrNull(stepIndex)?.step?.label,
+                        reason = answers?.let { RoutineBuilder.reason(product, it) },
+                        onClose = ::leaveAmbiance,
+                    ) {
+                        when {
+                            current != null && routine.getOrNull(current.stepIndex)?.product != product ->
+                                Button(onClick = { useInRoutine(product) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Use in my routine")
+                                }
+                            current == null && stepIndex >= 0 -> {
+                                val count = Alternatives.candidates(products.orEmpty(), routine[stepIndex].step).size
+                                if (count > 1) {
+                                    Button(onClick = { openAlternatives(stepIndex) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("See alternatives ($count)")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             repeat(MAX_STEPS) { i ->
@@ -143,7 +207,7 @@ fun HomeStage() {
                     size = labelSize,
                     alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER,
                 ) {
-                    routine.getOrNull(i)?.let { StepLabel(i, it) }
+                    labelTexts.getOrNull(i)?.let { StepLabel(it) }
                 }
             }
         },
@@ -204,14 +268,54 @@ private fun RoutineSummary(
 }
 
 @Composable
-private fun StepLabel(index: Int, step: RoutineStep) {
+private fun GuidePanel(guide: AlternativesGuide, onPick: (Product) -> Unit, onBack: () -> Unit) {
+    val question = guide.question
+    when {
+        question != null -> {
+            Text(question.text, style = PicoTheme.typography.bodyLarge)
+            question.choices.forEachIndexed { i, label ->
+                Button(onClick = { guide.choose(i) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+            }
+        }
+        guide.listMode -> {
+            Text("${guide.filterLabel} · ${guide.results.size} ${guide.step.label.lowercase()}", style = PicoTheme.typography.titleMedium)
+            Column(
+                modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                guide.results.forEachIndexed { i, product ->
+                    Button(onClick = { onPick(product) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${i + 1}. ${product.name}" + if (product.brand.isNotBlank()) " · ${product.brand}" else "")
+                    }
+                }
+            }
+            Button(onClick = { guide.listMode = false }, modifier = Modifier.fillMaxWidth()) { Text("Back to 3D view") }
+        }
+        else -> {
+            val first = guide.page * AlternativesGuide.PAGE + 1
+            val last = first + guide.pageItems.size - 1
+            Text("${guide.filterLabel}: $first–$last of ${guide.results.size}", style = PicoTheme.typography.titleMedium)
+            Text("Tap a product to see what's inside.", style = PicoTheme.typography.bodyMedium)
+            if (guide.results.size > AlternativesGuide.PAGE) {
+                Button(onClick = guide::nextPage, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (guide.hasMore) "Show ${AlternativesGuide.PAGE} more" else "Back to the best ones")
+                }
+                Button(onClick = { guide.listMode = true }, modifier = Modifier.fillMaxWidth()) { Text("See all as a list") }
+            }
+        }
+    }
+    Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to my routine") }
+}
+
+@Composable
+private fun StepLabel(text: String) {
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .backgroundMaterial(enable = true, style = Material.Regular)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text("${index + 1} · ${step.step.label}", style = PicoTheme.typography.titleSmall)
+        Text(text, style = PicoTheme.typography.titleSmall)
     }
 }
 
@@ -228,12 +332,18 @@ private fun Panel(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProductCard(product: Product, routineStep: RoutineStep?, onClose: () -> Unit) {
+private fun ProductCard(
+    product: Product,
+    stepLabel: String?,
+    reason: String?,
+    onClose: () -> Unit,
+    actions: @Composable () -> Unit,
+) {
     Panel {
-        routineStep?.let { Text(it.step.label.uppercase(), style = PicoTheme.typography.bodySmall) }
+        stepLabel?.let { Text(it.uppercase(), style = PicoTheme.typography.bodySmall) }
         Text(product.name, style = PicoTheme.typography.titleMedium)
         Text("${product.brand} · ${product.family.label}", style = PicoTheme.typography.bodyMedium)
-        routineStep?.let { Text(it.reason, style = PicoTheme.typography.bodyMedium) }
+        reason?.let { Text(it, style = PicoTheme.typography.bodyMedium) }
         val badges = buildList {
             if (product.certified) add("Certified organic")
             if (product.vegan) add("Vegan")
@@ -244,6 +354,7 @@ private fun ProductCard(product: Product, routineStep: RoutineStep?, onClose: ()
         Text("Ingredients", style = PicoTheme.typography.titleSmall)
         Text(product.ingredients.take(8).joinToString(", "), style = PicoTheme.typography.bodySmall)
         Text("Source: Open Beauty Facts (ODbL)", style = PicoTheme.typography.bodySmall)
+        actions()
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Back to the room") }
     }
 }

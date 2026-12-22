@@ -100,6 +100,23 @@ class ProductGalaxy {
         return pickable.product
     }
 
+    /**
+     * Sélection depuis la liste : le flacon s'il est dans la pièce, sinon la fiche seule,
+     * devant l'utilisateur.
+     */
+    fun select(product: Product) {
+        containers.firstOrNull { it.product == product }?.let {
+            select(it.entity)
+            return
+        }
+        clearSelection()
+        card?.let { panel ->
+            panel.components[TransformComponent::class.java]
+                ?.setPosition(GalaxyLayout.cardPosition(Vector3(0f, GalaxyLayout.PANEL_HEIGHT, -1f)))
+            panel.enabled = true
+        }
+    }
+
     fun clearSelection() {
         selected?.let { it.transform?.setScaleVector(uniform(it.restScale)) }
         selected = null
