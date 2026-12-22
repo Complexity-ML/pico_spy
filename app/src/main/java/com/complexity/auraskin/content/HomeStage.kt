@@ -239,9 +239,26 @@ fun HomeStage() {
                     val loaded = withContext(Dispatchers.IO) { ProductRepository.load(context) }
                     products = loaded
                     // Outil de test : adb shell setprop debug.auraskin.ambiance aloe_vera
-                    debugAmbiance()?.let { name ->
+                    debugProperty("debug.auraskin.ambiance")?.let { name ->
                         kotlinx.coroutines.delay(1500) // après la mise en place de la routine
                         ambiance.show(name, scope)
+                    }
+                    // Tournage de la vidéo : adb shell setprop debug.auraskin.demo 1
+                    if (debugProperty("debug.auraskin.demo") == "1") {
+                        playDemo(
+                            advisor = advisor,
+                            routine = { routine },
+                            guide = { guide },
+                            select = { product ->
+                                galaxy.select(product)
+                                selected = product
+                                ambiance.show(product.ambiance, scope)
+                            },
+                            leave = ::leaveAmbiance,
+                            openAlternatives = ::openAlternatives,
+                            useInRoutine = ::useInRoutine,
+                            closeGuide = { guide = null },
+                        )
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -362,10 +379,85 @@ private fun ProductCard(
     }
 }
 
-/** Ambiance forcée au lancement (tests et tournage), lue dans la propriété debug.auraskin.ambiance. */
-private suspend fun debugAmbiance(): String? = withContext(Dispatchers.IO) {
+/** Propriété système de test (ambiance forcée, démo de tournage) ; null si absente. */
+private suspend fun debugProperty(name: String): String? = withContext(Dispatchers.IO) {
     runCatching {
-        ProcessBuilder("getprop", "debug.auraskin.ambiance").start()
+        ProcessBuilder("getprop", name).start()
             .inputStream.bufferedReader().readText().trim()
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 }
+
+/**
+ * Démo de tournage : rejoue le parcours d'un utilisateur avec les mêmes actions que les boutons,
+ * à un rythme régulier (l'émulateur ne permet pas de viser précisément des taps successifs).
+ */
+private suspend fun playDemo(
+    advisor: Advisor,
+    routine: () -> List<RoutineStep>,
+    guide: () -> AlternativesGuide?,
+    select: (Product) -> Unit,
+    leave: () -> Unit,
+    openAlternatives: (Int) -> Unit,
+    useInRoutine: (Product) -> Unit,
+    closeGuide: () -> Unit,
+) {
+    suspend fun pause(seconds: Double) = kotlinx.coroutines.delay((seconds * 1000).toLong())
+    fun mark(scene: String) = android.util.Log.i("AuraSkinDemo", "scene=$scene")
+
+    mark("start")
+    pause(DEMO_START_S)
+    mark("questions")
+    // Visage, peau sèche, hydratation, matin, sans préférence de label.
+    for (answer in listOf(0, 0, 0, 0, 1)) {
+        advisor.choose(answer)
+        pause(2.5)
+    }
+    mark("routine")
+    pause(11.0) // la routine apparaît ; le temps de la parcourir du regard
+
+    val steps = routine()
+    val cream = steps.indexOfFirst { it.step.label == "Face cream" }.takeIf { it >= 0 } ?: (steps.size - 1)
+    val serum = steps.indexOfFirst { it.step.label == "Serum" }.takeIf { it >= 0 } ?: 0
+    mark("cream")
+    select(steps[cream].product)
+    pause(7.0)
+    leave()
+    pause(2.0)
+    mark("serum")
+    select(steps[serum].product)
+    pause(7.0)
+    leave()
+    pause(2.0)
+
+    // Alternatives guidées pour la crème : un ingrédient précis.
+    mark("alternatives")
+    select(routine()[cream].product)
+    pause(3.0)
+    openAlternatives(cream)
+    pause(3.5)
+    val criteria = guide()?.question?.choices.orEmpty()
+    guide()?.choose(criteria.indexOfFirst { it.startsWith("A specific ingredient") }.coerceAtLeast(0))
+    pause(3.0)
+    mark("ingredient")
+    guide()?.choose(0)
+    pause(6.0)
+    mark("list")
+    guide()?.listMode = true
+    pause(4.0)
+    val pick = guide()?.results?.firstOrNull { it != routine()[cream].product } ?: return
+    mark("pick")
+    select(pick)
+    pause(6.0)
+    mark("use")
+    useInRoutine(pick)
+    pause(1.0)
+    closeGuide()
+    pause(5.0)
+    mark("final")
+    select(routine()[cream].product)
+    pause(5.0)
+    leave()
+    mark("end")
+}
+
+private const val DEMO_START_S = 4.0
