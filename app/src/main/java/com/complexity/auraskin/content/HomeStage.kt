@@ -239,7 +239,10 @@ fun HomeStage() {
                     val loaded = withContext(Dispatchers.IO) { ProductRepository.load(context) }
                     products = loaded
                     // Outil de test : adb shell setprop debug.auraskin.ambiance aloe_vera
-                    debugAmbiance()?.let { ambiance.show(it, scope) }
+                    debugAmbiance()?.let { name ->
+                        kotlinx.coroutines.delay(1500) // après la mise en place de la routine
+                        ambiance.show(name, scope)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
