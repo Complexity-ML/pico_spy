@@ -1,0 +1,13 @@
+# Clés et config locale (ne jamais publier)
+local.properties
+*.keystore
+*.jks
+.env
+secrets.properties
+# Build Android / Gradle
+build/
+.gradle/
+*.apk
+*.aab
+.idea/
+.DS_Store
