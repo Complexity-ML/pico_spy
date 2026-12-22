@@ -1,13 +1,13 @@
 package com.complexity.auraskin.data
 
 /** Réponses du chatbot. */
-enum class Zone(val label: String) { FACE("Visage"), BODY("Corps"), HAIR("Cheveux") }
+enum class Zone(val label: String) { FACE("Face"), BODY("Body"), HAIR("Hair") }
 
-enum class SkinType(val label: String) { DRY("Sèche"), OILY("Grasse"), COMBINATION("Mixte"), SENSITIVE("Sensible") }
+enum class SkinType(val label: String) { DRY("Dry"), OILY("Oily"), COMBINATION("Combination"), SENSITIVE("Sensitive") }
 
-enum class Goal(val label: String) { HYDRATE("Hydratation"), GLOW("Éclat"), SOOTHE("Apaisement"), PURIFY("Purifier") }
+enum class Goal(val label: String) { HYDRATE("Hydration"), GLOW("Radiance"), SOOTHE("Soothing"), PURIFY("Purifying") }
 
-enum class Moment(val label: String) { MORNING("Matin"), EVENING("Soir") }
+enum class Moment(val label: String) { MORNING("Morning"), EVENING("Evening") }
 
 data class Answers(
     val zone: Zone,
@@ -59,8 +59,8 @@ object RoutineBuilder {
             .mapNotNull { KEYWORD_NAMES[it] }
             .distinct()
             .take(2)
-        return if (hits.isEmpty()) "Formule bio adaptée à cette étape"
-        else "Contient ${hits.joinToString(" et ")}"
+        return if (hits.isEmpty()) "Organic formula suited to this step"
+        else "With ${hits.joinToString(" and ")}"
     }
 
     private val SKIN_KEYWORDS = mapOf(
@@ -80,17 +80,17 @@ object RoutineBuilder {
     private val IRRITANTS = listOf("parfum", "fragrance", "limonene", "linalool", "alcohol denat", "menthol")
 
     private val KEYWORD_NAMES = mapOf(
-        "butyrospermum" to "du karité", "karité" to "du karité", "shea" to "du karité",
-        "squalane" to "du squalane", "glycerin" to "de la glycérine", "hyaluron" to "de l'acide hyaluronique",
-        "avocado" to "de l'huile d'avocat", "persea" to "de l'huile d'avocat",
-        "clay" to "de l'argile", "argile" to "de l'argile", "kaolin" to "de l'argile", "zinc" to "du zinc",
-        "melaleuca" to "du tea tree", "tea tree" to "du tea tree", "salicyl" to "de l'acide salicylique",
-        "hamamelis" to "de l'hamamélis", "aloe" to "de l'aloe vera", "jojoba" to "du jojoba",
-        "simmondsia" to "du jojoba", "niacinamide" to "de la niacinamide", "calendula" to "du calendula",
-        "avena" to "de l'avoine", "avoine" to "de l'avoine", "bisabolol" to "du bisabolol",
-        "allantoin" to "de l'allantoïne", "chamomilla" to "de la camomille", "camomille" to "de la camomille",
-        "ascorb" to "de la vitamine C", "vitamin c" to "de la vitamine C", "citrus" to "des agrumes",
-        "rosa" to "de la rose", "rose" to "de la rose", "centella" to "de la centella",
-        "charcoal" to "du charbon", "charbon" to "du charbon",
+        "butyrospermum" to "shea butter", "karité" to "shea butter", "shea" to "shea butter",
+        "squalane" to "squalane", "glycerin" to "glycerin", "hyaluron" to "hyaluronic acid",
+        "avocado" to "avocado oil", "persea" to "avocado oil",
+        "clay" to "clay", "argile" to "clay", "kaolin" to "clay", "zinc" to "zinc",
+        "melaleuca" to "tea tree", "tea tree" to "tea tree", "salicyl" to "salicylic acid",
+        "hamamelis" to "witch hazel", "aloe" to "aloe vera", "jojoba" to "jojoba",
+        "simmondsia" to "jojoba", "niacinamide" to "niacinamide", "calendula" to "calendula",
+        "avena" to "oat", "avoine" to "oat", "bisabolol" to "bisabolol",
+        "allantoin" to "allantoin", "chamomilla" to "chamomile", "camomille" to "chamomile",
+        "ascorb" to "vitamin C", "vitamin c" to "vitamin C", "citrus" to "citrus",
+        "rosa" to "rose", "rose" to "rose", "centella" to "centella",
+        "charcoal" to "charcoal", "charbon" to "charcoal",
     )
 }

@@ -22,12 +22,12 @@ data class Product(
 )
 
 enum class Family(val key: String, val label: String) {
-    FACE("visage", "Visage"),
-    BODY("corps", "Corps"),
-    HAIR("cheveux", "Cheveux"),
-    BATH("bain-douche", "Bain & douche"),
-    SUN("solaire", "Solaire"),
-    MAKEUP("maquillage", "Maquillage");
+    FACE("visage", "Face"),
+    BODY("corps", "Body"),
+    HAIR("cheveux", "Hair"),
+    BATH("bain-douche", "Bath & shower"),
+    SUN("solaire", "Sun care"),
+    MAKEUP("maquillage", "Makeup");
 
     companion object {
         fun fromKey(key: String): Family? = entries.firstOrNull { it.key == key }
@@ -36,18 +36,18 @@ enum class Family(val key: String, val label: String) {
 
 /** Étape de routine, calculée par tools/build_products.py. */
 enum class Step(val key: String, val label: String) {
-    MAKEUP_REMOVER("makeup_remover", "Démaquillant"),
-    FACE_CLEANSER("face_cleanser", "Nettoyant visage"),
-    SERUM("serum", "Sérum"),
-    FACE_CREAM("face_cream", "Crème visage"),
-    SUNSCREEN("sunscreen", "Protection solaire"),
-    MASK("mask", "Masque"),
-    SHOWER("shower", "Gel douche & savon"),
-    BODY_CARE("body_care", "Soin du corps"),
-    HANDS("hands", "Crème mains"),
-    LIPS("lips", "Soin lèvres"),
-    SHAMPOO("shampoo", "Shampooing"),
-    CONDITIONER("conditioner", "Après-shampooing");
+    MAKEUP_REMOVER("makeup_remover", "Makeup remover"),
+    FACE_CLEANSER("face_cleanser", "Cleanser"),
+    SERUM("serum", "Serum"),
+    FACE_CREAM("face_cream", "Face cream"),
+    SUNSCREEN("sunscreen", "Sunscreen"),
+    MASK("mask", "Mask"),
+    SHOWER("shower", "Shower gel & soap"),
+    BODY_CARE("body_care", "Body care"),
+    HANDS("hands", "Hand cream"),
+    LIPS("lips", "Lip care"),
+    SHAMPOO("shampoo", "Shampoo"),
+    CONDITIONER("conditioner", "Conditioner");
 
     companion object {
         fun fromKey(key: String): Step? = entries.firstOrNull { it.key == key }

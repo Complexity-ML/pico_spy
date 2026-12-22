@@ -42,20 +42,20 @@ class Advisor {
     }
 
     private fun firstQuestion() = Question(
-        "Bonjour, je suis ton conseiller Aura. On prend soin de quoi aujourd'hui ?",
+        "Hi, I'm Aura, your skincare advisor. What shall we take care of today?",
         Zone.entries.map { it.label },
     )
 
     private fun nextQuestion(): Question = when {
         skin == null -> Question(
-            if (zone == Zone.HAIR) "Comment est ton cuir chevelu ?" else "Comment décrirais-tu ta peau ?",
+            if (zone == Zone.HAIR) "How is your scalp?" else "How would you describe your skin?",
             SkinType.entries.map { it.label },
         )
-        goal == null -> Question("Quelle est ta priorité ?", Goal.entries.map { it.label })
-        zone == Zone.FACE && moment == null -> Question("Routine du matin ou du soir ?", Moment.entries.map { it.label })
+        goal == null -> Question("What is your priority?", Goal.entries.map { it.label })
+        zone == Zone.FACE && moment == null -> Question("Morning or evening routine?", Moment.entries.map { it.label })
         else -> Question(
-            "Uniquement des produits bio certifiés (Ecocert, Cosmos…) ?",
-            listOf("Oui, certifiés", "Peu importe"),
+            "Certified organic products only (Ecocert, Cosmos…)?",
+            listOf("Yes, certified only", "No preference"),
         )
     }
 }

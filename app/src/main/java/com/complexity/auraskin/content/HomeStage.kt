@@ -114,7 +114,7 @@ fun HomeStage() {
                     val question = advisor.question
                     when {
                         loadError != null -> Text(loadError!!, style = PicoTheme.typography.bodyMedium)
-                        products == null -> Text("Préparation du studio…", style = PicoTheme.typography.bodyMedium)
+                        products == null -> Text("Preparing your studio…", style = PicoTheme.typography.bodyMedium)
                         question != null -> {
                             Text(question.text, style = PicoTheme.typography.bodyLarge)
                             question.choices.forEachIndexed { i, label ->
@@ -182,7 +182,7 @@ fun HomeStage() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    loadError = "Impossible de charger les produits : ${failure.message}"
+                    loadError = "Could not load products: ${failure.message}"
                 }
             }
         },
@@ -197,18 +197,18 @@ private fun RoutineSummary(
     onRestart: () -> Unit,
 ) {
     if (routine.isEmpty()) {
-        Text("Je n'ai pas trouvé de produit pour ces réponses.", style = PicoTheme.typography.bodyLarge)
+        Text("I couldn't find products for these answers.", style = PicoTheme.typography.bodyLarge)
     } else {
-        Text("Ta routine est autour de toi", style = PicoTheme.typography.titleMedium)
+        Text("Your routine is all around you", style = PicoTheme.typography.titleMedium)
         Text(
-            "${routine.size} étapes, de gauche à droite. Touche un produit pour ouvrir sa fiche.",
+            "${routine.size} steps, from left to right. Tap a product to see what's inside.",
             style = PicoTheme.typography.bodyMedium,
         )
     }
     Button(onClick = onToggleExplore, modifier = Modifier.fillMaxWidth()) {
-        Text(if (exploring) "Revenir à ma routine" else "Explorer tous les soins")
+        Text(if (exploring) "Back to my routine" else "Explore all products")
     }
-    Button(onClick = onRestart, modifier = Modifier.fillMaxWidth()) { Text("Recommencer") }
+    Button(onClick = onRestart, modifier = Modifier.fillMaxWidth()) { Text("Start over") }
 }
 
 @Composable
@@ -243,15 +243,15 @@ private fun ProductCard(product: Product, routineStep: RoutineStep?, onClose: ()
         Text("${product.brand} · ${product.family.label}", style = PicoTheme.typography.bodyMedium)
         routineStep?.let { Text(it.reason, style = PicoTheme.typography.bodyMedium) }
         val badges = buildList {
-            if (product.certified) add("Bio certifié")
+            if (product.certified) add("Certified organic")
             if (product.vegan) add("Vegan")
         }
         if (badges.isNotEmpty()) {
             Text(badges.joinToString(" · "), style = PicoTheme.typography.bodyMedium)
         }
-        Text("Ingrédients", style = PicoTheme.typography.titleSmall)
+        Text("Ingredients", style = PicoTheme.typography.titleSmall)
         Text(product.ingredients.take(8).joinToString(", "), style = PicoTheme.typography.bodySmall)
-        Text("Source : Open Beauty Facts (ODbL)", style = PicoTheme.typography.bodySmall)
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Revenir dans la pièce") }
+        Text("Source: Open Beauty Facts (ODbL)", style = PicoTheme.typography.bodySmall)
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Back to the room") }
     }
 }
