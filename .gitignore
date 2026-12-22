@@ -11,3 +11,13 @@ build/
 *.aab
 .idea/
 .DS_Store
+
+# Ajouts du modèle PICO
+*.log
+captures/
+.externalNativeBuild/
+.cxx/
+output.json
+*.iml
+google-services.json
+*.hprof
