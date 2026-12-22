@@ -174,8 +174,8 @@ internal object GalaxyLayout {
     const val EYE_HEIGHT = 1.5f
     const val PANEL_HEIGHT = EYE_HEIGHT - 0.05f
     private const val ROUTINE_DISTANCE = 1.1f
-    private const val ROUTINE_INNER_DEGREES = 22f
-    private const val ROUTINE_OUTER_DEGREES = 46f
+    private const val ROUTINE_INNER_DEGREES = 20f
+    private const val ROUTINE_OUTER_DEGREES = 40f
     private const val CARD_DISTANCE = 1.15f
 
     /**
@@ -185,9 +185,9 @@ internal object GalaxyLayout {
     fun routinePosition(index: Int, count: Int): Vector3 {
         val left = (count + 1) / 2
         val (wingIndex, wingCount, sign) = if (index < left) Triple(index, left, -1f) else Triple(index - left, count - left, 1f)
-        val t = if (wingCount <= 1) 0.5f else wingIndex / (wingCount - 1f)
+        val t = if (wingCount <= 1) 0f else wingIndex / (wingCount - 1f)
         // Aile gauche : de l'extérieur vers le panneau ; aile droite : du panneau vers l'extérieur.
-        val fromPanel = if (sign < 0) 1f - t else t
+        val fromPanel = if (sign < 0 && wingCount > 1) 1f - t else t
         val degrees = sign * (ROUTINE_INNER_DEGREES + fromPanel * (ROUTINE_OUTER_DEGREES - ROUTINE_INNER_DEGREES))
         val angle = Math.toRadians(degrees.toDouble())
         return Vector3((ROUTINE_DISTANCE * sin(angle)).toFloat(), PANEL_HEIGHT, (-ROUTINE_DISTANCE * cos(angle)).toFloat())

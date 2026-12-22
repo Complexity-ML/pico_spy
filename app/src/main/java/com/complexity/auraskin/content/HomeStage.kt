@@ -278,7 +278,7 @@ private fun GuidePanel(guide: AlternativesGuide, onPick: (Product) -> Unit, onBa
             }
         }
         guide.listMode -> {
-            Text("${guide.filterLabel} · ${guide.results.size} ${guide.step.label.lowercase()}", style = PicoTheme.typography.titleMedium)
+            Text("${guide.filterLabel} · ${guide.results.size} products", style = PicoTheme.typography.titleMedium)
             Column(
                 modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
