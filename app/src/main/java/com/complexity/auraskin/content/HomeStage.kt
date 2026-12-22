@@ -57,7 +57,6 @@ fun HomeStage() {
     var products by remember { mutableStateOf<List<Product>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var routine by remember { mutableStateOf<List<RoutineStep>>(emptyList()) }
-    var exploring by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Product?>(null) }
 
     val advisorSize = panelSize(560.dp, Dp.Unspecified)
@@ -78,14 +77,13 @@ fun HomeStage() {
     }
 
     // Le conseiller a fini : on compose la routine et on l'affiche dans la pièce.
-    LaunchedEffect(advisor.answers, products, exploring) {
+    LaunchedEffect(advisor.answers, products) {
         val all = products ?: return@LaunchedEffect
         val answers = advisor.answers
         selected = null
         ambiance.hide(scope)
         routine = if (answers != null) RoutineBuilder.build(all, answers) else emptyList()
         when {
-            exploring -> galaxy.showAll()
             routine.isNotEmpty() -> galaxy.showRoutine(routine.map { it.product })
             else -> galaxy.hideAll()
         }
@@ -125,9 +123,7 @@ fun HomeStage() {
                         }
                         else -> RoutineSummary(
                             routine = routine,
-                            exploring = exploring,
-                            onToggleExplore = { exploring = !exploring },
-                            onRestart = { exploring = false; advisor.restart() },
+                            onRestart = { advisor.restart() },
                         )
                     }
                 }
@@ -177,8 +173,9 @@ fun HomeStage() {
             galaxy.loading = scope.launch {
                 try {
                     val loaded = withContext(Dispatchers.IO) { ProductRepository.load(context) }
-                    galaxy.build(loaded)
                     products = loaded
+                    // Outil de test : adb shell setprop debug.auraskin.ambiance aloe_vera
+                    debugAmbiance()?.let { ambiance.show(it, scope) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -192,8 +189,6 @@ fun HomeStage() {
 @Composable
 private fun RoutineSummary(
     routine: List<RoutineStep>,
-    exploring: Boolean,
-    onToggleExplore: () -> Unit,
     onRestart: () -> Unit,
 ) {
     if (routine.isEmpty()) {
@@ -204,9 +199,6 @@ private fun RoutineSummary(
             "${routine.size} steps, from left to right. Tap a product to see what's inside.",
             style = PicoTheme.typography.bodyMedium,
         )
-    }
-    Button(onClick = onToggleExplore, modifier = Modifier.fillMaxWidth()) {
-        Text(if (exploring) "Back to my routine" else "Explore all products")
     }
     Button(onClick = onRestart, modifier = Modifier.fillMaxWidth()) { Text("Start over") }
 }
@@ -254,4 +246,12 @@ private fun ProductCard(product: Product, routineStep: RoutineStep?, onClose: ()
         Text("Source: Open Beauty Facts (ODbL)", style = PicoTheme.typography.bodySmall)
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Back to the room") }
     }
+}
+
+/** Ambiance forcée au lancement (tests et tournage), lue dans la propriété debug.auraskin.ambiance. */
+private suspend fun debugAmbiance(): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        ProcessBuilder("getprop", "debug.auraskin.ambiance").start()
+            .inputStream.bufferedReader().readText().trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 }

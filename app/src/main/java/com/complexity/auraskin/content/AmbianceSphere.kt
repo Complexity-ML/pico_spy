@@ -1,11 +1,7 @@
 package com.complexity.auraskin.content
 
 import android.util.Log
-import androidx.compose.runtime.withFrameNanos
-import com.pico.spatial.core.ecs.AnchorComponent
-import com.pico.spatial.core.ecs.AnchorEntity
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.anchor.AnchorTarget
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.LoadType
@@ -19,22 +15,18 @@ import com.pico.spatial.core.math.Vector3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Transporte l'utilisateur dans l'univers de l'ingrédient principal du produit :
  * une sphère autour de lui, panorama à 360° plaqué à l'intérieur, en fondu sur la pièce.
  * Panoramas : assets/ambiances/<nom>.jpg (voir tools/prepare_ambiances.py).
- * La sphère suit la position de la tête (pas sa rotation) : on ne peut pas sortir du décor
- * en se déplaçant, et il reste immobile quand on tourne la tête.
+ * Sphère de 5 m centrée à hauteur des yeux, au point de départ : l'émulateur ne rend rien
+ * au-delà de ~5,5 m, et le SDK ne donne pas la position de la tête (pas de suivi possible).
  * Toutes les opérations sur les entités se font sur le thread principal.
  */
 class AmbianceSphere {
     private var entity: Entity? = null
-    private var root: Entity? = null
-    private var head: Entity? = null
-    private var follow: Job? = null
     private var material: UnlitMaterial? = null
     private val textures = HashMap<String, TextureResource>()
     private var fade: Job? = null
@@ -53,12 +45,6 @@ class AmbianceSphere {
         sphere.components[TransformComponent::class.java]?.setPosition(Vector3(0f, GalaxyLayout.EYE_HEIGHT, 0f))
         sphere.enabled = false
         root.addChild(sphere)
-        // Sonde invisible accrochée à la caméra, pour lire la position de la tête.
-        val head = AnchorEntity(AnchorTarget.createCameraTarget())
-        head.components[AnchorComponent::class.java]?.trackingMode = AnchorComponent.TrackingMode.CONTINUOUS
-        root.addChild(head)
-        this.root = root
-        this.head = head
         this.entity = sphere
         this.material = material
     }
@@ -72,7 +58,6 @@ class AmbianceSphere {
         fade = scope.launch {
             if (opacity > 0f) animateTo(0f)        // fondu au noir de l'ambiance précédente
             material.setBaseColorTexture(texture)
-            startFollowing(scope)
             entity?.enabled = true
             current = name
             animateTo(1f)
@@ -85,36 +70,16 @@ class AmbianceSphere {
         fade = scope.launch {
             animateTo(0f)
             entity?.enabled = false
-            follow?.cancel()
             current = null
         }
     }
 
     fun close() {
         fade?.cancel()
-        follow?.cancel()
         textures.clear()
-        head = null
-        root = null
         entity = null
         material = null
         current = null
-    }
-
-    /** Recentre la sphère sur la tête à chaque image tant que l'ambiance est visible. */
-    private fun startFollowing(scope: CoroutineScope) {
-        if (follow?.isActive == true) return
-        follow = scope.launch {
-            while (isActive) {
-                withFrameNanos { }
-                val root = root ?: break
-                val head = head ?: break
-                val position = runCatching { head.convertPositionTo(Vector3(0f, 0f, 0f), root) }.getOrNull()
-                if (position != null) {
-                    entity?.components?.get(TransformComponent::class.java)?.setPosition(position)
-                }
-            }
-        }
     }
 
     private fun textureFor(name: String): TextureResource? =
