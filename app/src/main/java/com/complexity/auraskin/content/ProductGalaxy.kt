@@ -2,6 +2,7 @@ package com.complexity.auraskin.content
 
 import com.complexity.auraskin.data.Family
 import com.complexity.auraskin.data.Product
+import com.complexity.auraskin.data.Step
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.HoverEffectComponent
@@ -35,16 +36,28 @@ class ProductGalaxy {
     var labels: List<Entity> = emptyList()
     var loading: Job? = null
 
-    private val stars = HashMap<String, Star>()
-    private val productsByEntity = HashMap<Long, Product>()
-    private var selected: Star? = null
-
-    private class Star(val entity: Entity, val product: Product, val clusterPosition: Vector3) {
+    /** Ce qu'on peut toucher : une étoile (exploration) ou un flacon 3D (routine), par entité racine. */
+    private class Pickable(val entity: Entity, val product: Product, var restScale: Float) {
         val transform: TransformComponent? get() = entity.components[TransformComponent::class.java]
-        var restScale = 1f
     }
 
-    fun productFor(entity: Entity?): Product? = entity?.let { productsByEntity[it.id] }
+    private val stars = HashMap<String, Pickable>()
+    private val starPositions = HashMap<String, Vector3>()
+    private val pickables = HashMap<Long, Pickable>()
+    private val containers = mutableListOf<Pickable>()
+    private var selected: Pickable? = null
+
+    /** Remonte de l'entité touchée (souvent un maillage enfant du flacon) jusqu'à sa racine. */
+    private fun pickableFor(entity: Entity?): Pickable? {
+        var candidate = entity
+        while (candidate != null) {
+            pickables[candidate.id]?.let { return it }
+            candidate = candidate.getParent()
+        }
+        return null
+    }
+
+    fun productFor(entity: Entity?): Product? = pickableFor(entity)?.product
 
     fun build(products: List<Product>) {
         val root = root ?: return
@@ -69,27 +82,43 @@ class ProductGalaxy {
                 entity.components.set(HoverEffectComponent())
                 entity.enabled = false
                 root.addChild(entity)
-                val star = Star(entity, product, center + GalaxyLayout.fibonacciPoint(i, members.size) * radius)
+                val star = Pickable(entity, product, 1f)
                 stars[product.id] = star
-                productsByEntity[entity.id] = product
+                starPositions[product.id] = center + GalaxyLayout.fibonacciPoint(i, members.size) * radius
+                pickables[entity.id] = star
             }
         }
     }
 
-    /** Mode routine : seuls les produits donnés, en arc devant l'utilisateur. */
-    fun showRoutine(products: List<Product>) {
+    /**
+     * Mode routine : un vrai contenant 3D par produit (flacon, pot, tube…), en deux ailes
+     * autour du panneau. Les modèles sont chargés à la demande depuis assets/models.
+     */
+    suspend fun showRoutine(products: List<Product>) {
+        val root = root ?: return
         clearSelection()
+        clearContainers()
         stars.values.forEach { it.entity.enabled = false }
         labels.forEach { it.enabled = false }
         products.forEachIndexed { i, product ->
-            val star = stars[product.id] ?: return@forEachIndexed
-            val position = GalaxyLayout.routinePosition(i, products.size)
-            star.restScale = GalaxyLayout.ROUTINE_SCALE
-            star.transform?.setPosition(position)
-            star.transform?.setScaleVector(uniform(star.restScale))
-            star.entity.enabled = true
+            val model = Entity.loadSuspend(Containers.assetFor(product))
+            if (this.root == null) {
+                model.destroy(true)
+                return
+            }
+            val base = GalaxyLayout.routinePosition(i, products.size)
+            model.components[TransformComponent::class.java]?.apply {
+                setPosition(base + Vector3(0f, -Containers.HEIGHT_OFFSET, 0f))
+                setScaleVector(uniform(Containers.SCALE))
+            }
+            model.createCollisionShapes(true)
+            model.enableHits()
+            root.addChild(model)
+            val container = Pickable(model, product, Containers.SCALE)
+            containers += container
+            pickables[model.id] = container
             labels.getOrNull(i)?.let { label ->
-                label.components[TransformComponent::class.java]?.setPosition(GalaxyLayout.labelPosition(position))
+                label.components[TransformComponent::class.java]?.setPosition(GalaxyLayout.labelPosition(base))
                 label.enabled = true
             }
         }
@@ -98,10 +127,11 @@ class ProductGalaxy {
     /** Mode exploration : tous les produits, à leur place dans leur constellation. */
     fun showAll() {
         clearSelection()
+        clearContainers()
         labels.forEach { it.enabled = false }
-        stars.values.forEach { star ->
+        stars.forEach { (id, star) ->
             star.restScale = 1f
-            star.transform?.setPosition(star.clusterPosition)
+            starPositions[id]?.let { star.transform?.setPosition(it) }
             star.transform?.setScaleVector(uniform(1f))
             star.entity.enabled = true
         }
@@ -109,23 +139,23 @@ class ProductGalaxy {
 
     fun hideAll() {
         clearSelection()
+        clearContainers()
         labels.forEach { it.enabled = false }
         stars.values.forEach { it.entity.enabled = false }
     }
 
-    /** Met le produit en avant et ouvre sa fiche entre lui et l'utilisateur, un peu au-dessus. */
+    /** Met le produit en avant et ouvre sa fiche au-dessus du panneau. */
     fun select(entity: Entity?): Product? {
-        val product = productFor(entity) ?: return null
-        val star = stars[product.id] ?: return null
+        val pickable = pickableFor(entity) ?: return null
         clearSelection()
-        val transform = star.transform ?: return null
-        transform.setScaleVector(uniform(star.restScale * 1.6f))
-        selected = star
+        val transform = pickable.transform ?: return null
+        transform.setScaleVector(uniform(pickable.restScale * 1.25f))
+        selected = pickable
         card?.let { panel ->
             panel.components[TransformComponent::class.java]?.setPosition(GalaxyLayout.cardPosition(transform.position))
             panel.enabled = true
         }
-        return product
+        return pickable.product
     }
 
     fun clearSelection() {
@@ -134,16 +164,53 @@ class ProductGalaxy {
         card?.enabled = false
     }
 
+    private fun clearContainers() {
+        containers.forEach { container ->
+            pickables.remove(container.entity.id)
+            container.entity.destroy(true)
+        }
+        containers.clear()
+    }
+
     fun close() {
         loading?.cancel()
         stars.clear()
-        productsByEntity.clear()
+        starPositions.clear()
+        pickables.clear()
+        containers.clear()
         selected = null
         card = null
         labels = emptyList()
         root?.destroy(true)
         root = null
     }
+}
+
+/** Contenants 3D générés par tools/make_containers.py (taille réelle, posés sur y = 0). */
+internal object Containers {
+    const val SCALE = 1.4f
+    /** Le centre visuel d'un flacon (~10 cm) tombe sur la position de routine. */
+    const val HEIGHT_OFFSET = 0.07f
+
+    fun assetFor(product: Product): String {
+        val name = product.name.lowercase()
+        val shape = when {
+            listOf("savon", "soap", "seife", "sapone", "jabón").any { it in name } -> "soap"
+            product.step == Step.SERUM -> "dropper"
+            product.step in setOf(Step.FACE_CREAM, Step.MASK, Step.BODY_CARE) -> "jar"
+            product.step in setOf(Step.HANDS, Step.LIPS, Step.SUNSCREEN) -> "tube"
+            else -> "pump"
+        }
+        return "asset://models/${shape}_${product.family.key.replace('-', '_')}.usdz"
+    }
+}
+
+private fun Entity.enableHits() {
+    if (components.has(CollisionComponent::class.java)) {
+        components.set(InteractableComponent())
+        components.set(HoverEffectComponent())
+    }
+    getChildren().forEach { it.enableHits() }
 }
 
 internal object GalaxyLayout {
@@ -179,7 +246,7 @@ internal object GalaxyLayout {
     }
 
     /** Étiquette juste au-dessus du produit agrandi. */
-    fun labelPosition(product: Vector3): Vector3 = product + Vector3(0f, STAR_RADIUS * ROUTINE_SCALE + 0.03f, 0f)
+    fun labelPosition(product: Vector3): Vector3 = product + Vector3(0f, 0.12f, 0f)
 
     /**
      * Fiche au-dessus du panneau du conseiller, à distance de lecture, tournée vers le produit

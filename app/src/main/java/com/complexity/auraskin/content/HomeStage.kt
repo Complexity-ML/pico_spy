@@ -52,6 +52,7 @@ fun HomeStage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val galaxy = remember { ProductGalaxy() }
+    val ambiance = remember { AmbianceSphere() }
     val advisor = remember { Advisor() }
     var products by remember { mutableStateOf<List<Product>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -63,13 +64,25 @@ fun HomeStage() {
     val cardSize = panelSize(380.dp, Dp.Unspecified)
     val labelSize = panelSize(220.dp, Dp.Unspecified)
 
-    DisposableEffect(galaxy) { onDispose { galaxy.close() } }
+    DisposableEffect(galaxy) {
+        onDispose {
+            ambiance.close()
+            galaxy.close()
+        }
+    }
+
+    fun leaveAmbiance() {
+        galaxy.clearSelection()
+        selected = null
+        ambiance.hide(scope)
+    }
 
     // Le conseiller a fini : on compose la routine et on l'affiche dans la pièce.
     LaunchedEffect(advisor.answers, products, exploring) {
         val all = products ?: return@LaunchedEffect
         val answers = advisor.answers
         selected = null
+        ambiance.hide(scope)
         routine = if (answers != null) RoutineBuilder.build(all, answers) else emptyList()
         when {
             exploring -> galaxy.showAll()
@@ -84,7 +97,10 @@ fun HomeStage() {
                 context,
                 targetedToEntity = TargetEntity.any { galaxy.productFor(it) != null },
             ) { tap ->
-                galaxy.select(tap.targetEntity)?.let { selected = it }
+                galaxy.select(tap.targetEntity)?.let { product ->
+                    selected = product
+                    ambiance.show(product.ambiance, scope)
+                }
             }
         },
         attachments = {
@@ -121,7 +137,9 @@ fun HomeStage() {
                 size = cardSize,
                 alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER,
             ) {
-                selected?.let { product -> ProductCard(product, routine.firstOrNull { it.product == product }) }
+                selected?.let { product ->
+                    ProductCard(product, routine.firstOrNull { it.product == product }, onClose = ::leaveAmbiance)
+                }
             }
             repeat(MAX_STEPS) { i ->
                 AttachmentPanel(
@@ -137,6 +155,7 @@ fun HomeStage() {
             val root = Entity()
             galaxy.root = root
             content.addEntity(root)
+            ambiance.attach(root)
 
             attachments.entity(ADVISOR_PANEL)?.let { panel ->
                 panel.components[TransformComponent::class.java]
@@ -217,7 +236,7 @@ private fun Panel(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProductCard(product: Product, routineStep: RoutineStep?) {
+private fun ProductCard(product: Product, routineStep: RoutineStep?, onClose: () -> Unit) {
     Panel {
         routineStep?.let { Text(it.step.label.uppercase(), style = PicoTheme.typography.bodySmall) }
         Text(product.name, style = PicoTheme.typography.titleMedium)
@@ -233,5 +252,6 @@ private fun ProductCard(product: Product, routineStep: RoutineStep?) {
         Text("Ingrédients", style = PicoTheme.typography.titleSmall)
         Text(product.ingredients.take(8).joinToString(", "), style = PicoTheme.typography.bodySmall)
         Text("Source : Open Beauty Facts (ODbL)", style = PicoTheme.typography.bodySmall)
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Revenir dans la pièce") }
     }
 }

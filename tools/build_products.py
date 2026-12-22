@@ -62,6 +62,34 @@ def load_brand_names() -> dict[str, str]:
         }
 
 
+# Ambiance immersive : univers de l'ingrédient « à univers » le plus concentré.
+# La liste INCI est triée par concentration décroissante : on prend le premier qui correspond.
+AMBIANCES = [
+    ("aloe_vera", ("aloe",)),
+    ("karite", ("butyrospermum", "shea", "karité")),
+    ("tournesol", ("helianthus annuus",)),
+    ("olive", ("olea europaea", "olive")),
+    ("coco", ("cocos nucifera", "coconut")),
+    ("jojoba", ("simmondsia", "jojoba")),
+    ("argan", ("argania", "argan")),
+    ("rose", ("rosa ", "rosa damascena", "rose ")),
+    ("amande", ("prunus amygdalus", "almond", "amande")),
+    ("argile", ("clay", "argile", "kaolin", "illite", "montmorillonite")),
+    ("agrumes", ("citrus", "orange peel", "lemon peel")),
+    ("lavande", ("lavandula", "lavender", "lavande")),
+    ("eucalyptus", ("eucalyptus", "mentha", "menthol", "peppermint", "menthe")),
+]
+
+
+def ambiance(ingredients: list[str]) -> str:
+    for ingredient in ingredients:
+        padded = f" {ingredient} "
+        for name, keys in AMBIANCES:
+            if any(k in padded for k in keys):
+                return name
+    return "spa"
+
+
 def pretty_brand(raw: str) -> str:
     """« les-savons-d-orely » -> « Les Savons d'Orely » ; garde tel quel un nom déjà mis en forme."""
     raw = raw.split(",")[0].strip().removeprefix("xx:")
@@ -110,6 +138,7 @@ def main() -> None:
             "brand": brands.get(p["id"]) or pretty_brand(p["marque"]),
             "family": p["famille"],
             "step": step,
+            "ambiance": ambiance(ingredients),
             "certified": any(c in l for l in labels for c in CERTIFIED),
             "vegan": bool(p["vegan"]),
             "labels": labels[:6],

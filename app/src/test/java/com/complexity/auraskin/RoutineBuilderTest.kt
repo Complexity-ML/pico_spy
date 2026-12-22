@@ -16,7 +16,7 @@ import org.junit.Test
 class RoutineBuilderTest {
 
     private fun product(id: String, step: Step, vararg ingredients: String, certified: Boolean = false) =
-        Product(id, "Produit $id", "Marque", Family.FACE, step, certified, false, emptyList(),
+        Product(id, "Produit $id", "Marque", Family.FACE, step, "spa", certified, false, emptyList(),
             ingredients.toList(), "", "")
 
     @Test

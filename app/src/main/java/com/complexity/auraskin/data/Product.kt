@@ -11,6 +11,8 @@ data class Product(
     val brand: String,
     val family: Family,
     val step: Step,
+    /** Panorama de l'ingrédient principal (assets/ambiances/<ambiance>.jpg). */
+    val ambiance: String,
     val certified: Boolean,
     val vegan: Boolean,
     val labels: List<String>,
@@ -70,6 +72,7 @@ object ProductRepository {
             brand = o.optString("brand"),
             family = family,
             step = step,
+            ambiance = o.optString("ambiance", "spa"),
             certified = o.optBoolean("certified"),
             vegan = o.optBoolean("vegan"),
             labels = o.optJSONArray("labels").toStringList(),
