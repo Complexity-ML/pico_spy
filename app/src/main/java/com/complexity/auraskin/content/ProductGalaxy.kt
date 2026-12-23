@@ -55,7 +55,8 @@ class ProductGalaxy {
         return null
     }
 
-    fun productFor(entity: Entity?): Product? = pickableFor(entity)?.product
+    /** Produit touché ; aucun pendant la recette, où les flacons ne sont plus cliquables. */
+    fun productFor(entity: Entity?): Product? = if (served) null else pickableFor(entity)?.product
 
     /**
      * Mode routine : un vrai contenant 3D par produit (flacon, pot, tube…), en deux ailes
@@ -163,6 +164,7 @@ class ProductGalaxy {
 
     /** Met le produit en avant et ouvre sa fiche au-dessus du panneau. */
     fun select(entity: Entity?): Product? {
+        if (served) return null
         val pickable = pickableFor(entity) ?: return null
         clearSelection()
         val transform = pickable.transform ?: return null
