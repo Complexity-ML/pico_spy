@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.complexity.auraskin.data.Alternatives
 import com.complexity.auraskin.data.Product
 import com.complexity.auraskin.data.ProductRepository
+import com.complexity.auraskin.data.Recipe
+import com.complexity.auraskin.data.RecipeBuilder
 import com.complexity.auraskin.data.RoutineBuilder
 import com.complexity.auraskin.data.RoutineStep
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
@@ -63,6 +65,7 @@ fun HomeStage() {
     var routine by remember { mutableStateOf<List<RoutineStep>>(emptyList()) }
     var selected by remember { mutableStateOf<Product?>(null) }
     var guide by remember { mutableStateOf<AlternativesGuide?>(null) }
+    var served by remember { mutableStateOf(false) }
 
     val advisorSize = panelSize(560.dp, Dp.Unspecified)
     val cardSize = panelSize(380.dp, Dp.Unspecified)
@@ -100,9 +103,22 @@ fun HomeStage() {
         routine.mapIndexed { i, step -> "${i + 1} · ${step.step.label}" }
     }
     LaunchedEffect(shown) {
+        served = false
         selected = null
         ambiance.hide(scope)
         if (shown.isEmpty()) galaxy.hideAll() else galaxy.showRoutine(shown)
+    }
+
+    // La routine servie comme une recette : les flacons rejoignent le bol, Aura lit la recette.
+    fun serveRoutine() {
+        leaveAmbiance()
+        served = true
+        scope.launch { galaxy.serve() }
+    }
+
+    fun backToRoutine() {
+        served = false
+        scope.launch { galaxy.unserve() }
     }
 
     fun openAlternatives(stepIndex: Int) {
@@ -162,8 +178,13 @@ fun HomeStage() {
                                 }
                             }
                         }
+                        served -> RecipePanel(
+                            recipe = RecipeBuilder.build(routine, advisor.answers),
+                            onBack = ::backToRoutine,
+                        )
                         else -> RoutineSummary(
                             routine = routine,
+                            onServe = ::serveRoutine,
                             onRestart = { advisor.restart() },
                         )
                     }
@@ -244,8 +265,13 @@ fun HomeStage() {
                         ambiance.show(name, scope)
                     }
                     // Tournage de la vidéo : adb shell setprop debug.auraskin.demo 1
-                    if (debugProperty("debug.auraskin.demo") == "1") {
+                    // (ou « recipe » : seulement les questions puis la recette)
+                    val demo = debugProperty("debug.auraskin.demo")
+                    if (demo == "1" || demo == "recipe") {
                         playDemo(
+                            recipeOnly = demo == "recipe",
+                            serve = ::serveRoutine,
+                            backToRoutine = ::backToRoutine,
                             advisor = advisor,
                             routine = { routine },
                             guide = { guide },
@@ -273,6 +299,7 @@ fun HomeStage() {
 @Composable
 private fun RoutineSummary(
     routine: List<RoutineStep>,
+    onServe: () -> Unit,
     onRestart: () -> Unit,
 ) {
     if (routine.isEmpty()) {
@@ -283,8 +310,20 @@ private fun RoutineSummary(
             "${routine.size} steps, from left to right. Tap a product to see what's inside.",
             style = PicoTheme.typography.bodyMedium,
         )
+        Button(onClick = onServe, modifier = Modifier.fillMaxWidth()) { Text("Serve it as a recipe") }
     }
     Button(onClick = onRestart, modifier = Modifier.fillMaxWidth()) { Text("Start over") }
+}
+
+@Composable
+private fun RecipePanel(recipe: Recipe, onBack: () -> Unit) {
+    Text("Your recipe", style = PicoTheme.typography.bodySmall)
+    Text(recipe.title, style = PicoTheme.typography.titleMedium)
+    Text("Ingredients", style = PicoTheme.typography.titleSmall)
+    Text(recipe.ingredients.joinToString("  ·  "), style = PicoTheme.typography.bodyMedium)
+    Text("Method", style = PicoTheme.typography.titleSmall)
+    recipe.method.forEach { Text(it, style = PicoTheme.typography.bodyMedium) }
+    Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to my routine") }
 }
 
 @Composable
@@ -392,6 +431,9 @@ private suspend fun debugProperty(name: String): String? = withContext(Dispatche
  * à un rythme régulier (l'émulateur ne permet pas de viser précisément des taps successifs).
  */
 private suspend fun playDemo(
+    recipeOnly: Boolean,
+    serve: () -> Unit,
+    backToRoutine: () -> Unit,
     advisor: Advisor,
     routine: () -> List<RoutineStep>,
     guide: () -> AlternativesGuide?,
@@ -413,6 +455,14 @@ private suspend fun playDemo(
         pause(2.5)
     }
     mark("routine")
+    if (recipeOnly) {
+        pause(5.0)
+        mark("recipe")
+        serve()
+        pause(10.0)
+        mark("end")
+        return
+    }
     pause(11.0) // la routine apparaît ; le temps de la parcourir du regard
 
     val steps = routine()
@@ -457,6 +507,12 @@ private suspend fun playDemo(
     select(routine()[cream].product)
     pause(5.0)
     leave()
+    pause(2.0)
+    mark("recipe")
+    serve()
+    pause(10.0)
+    backToRoutine()
+    pause(3.0)
     mark("end")
 }
 
